@@ -1,0 +1,34 @@
+# Docker Compose override for development
+# This file is automatically loaded by docker-compose and provides development-specific configurations
+
+version: '3.8'
+
+services:
+  app:
+    # Enable development mode
+    environment:
+      APP_APP_DEBUG: "true"
+    
+    # Mount source code for hot reloading during development
+    volumes:
+      - ./app:/app/app
+      - ./tests:/app/tests
+    
+    # Override command for development with auto-reload
+    command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    
+    # Add development ports if needed
+    ports:
+      - "8000:8000"
+      - "5678:5678"  # For debugger if needed
+
+  postgres:
+    # Expose postgres port for direct access during development
+    ports:
+      - "5432:5432"
+    
+    # Add development environment variables
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mdsai0005
+      POSTGRES_DB: user_management

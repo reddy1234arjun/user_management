@@ -1,0 +1,72 @@
+# Docker Compose configuration for testing
+# Use this file for running tests: docker-compose -f docker-compose.yml -f docker-compose.test.yml run test
+
+version: '3.8'
+
+services:
+  # Test database service (separate from main database)
+  postgres-test:
+    image: postgres:15-alpine
+    container_name: user_management_postgres_test
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: testpassword
+      POSTGRES_DB: user_management_test
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+    networks:
+      - test-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d user_management_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Test runner service
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder  # Use builder stage for testing (includes dev dependencies)
+    container_name: user_management_test_runner
+    environment:
+      # Test database configuration
+      APP_POSTGRES_USER: postgres
+      APP_POSTGRES_PASSWORD: testpassword
+      APP_POSTGRES_SERVER: postgres-test
+      APP_POSTGRES_PORT: 5432
+      APP_POSTGRES_DB: user_management_test
+      
+      # Test-specific settings
+      APP_SECRET_KEY: test-secret-key
+      APP_APP_DEBUG: "true"
+    volumes:
+      - ./app:/app/app
+      - ./tests:/app/tests
+      - ./pytest.ini:/app/pytest.ini
+    networks:
+      - test-network
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    command: ["pytest", "tests/", "-v", "--tb=short"]
+
+  # Test with coverage
+  test-coverage:
+    extends: test
+    container_name: user_management_test_coverage
+    command: ["pytest", "tests/", "-v", "--cov=app", "--cov-report=html", "--cov-report=term"]
+    volumes:
+      - ./app:/app/app
+      - ./tests:/app/tests
+      - ./pytest.ini:/app/pytest.ini
+      - ./htmlcov:/app/htmlcov  # Coverage reports
+
+networks:
+  test-network:
+    driver: bridge
+    name: user_management_test_network
+
+volumes:
+  postgres_test_data:
+    name: user_management_postgres_test_data
